@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BookPlus, ExternalLink, RefreshCw, Search } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, BookPlus, ExternalLink, RefreshCw, Search, Trash2 } from 'lucide-vue-next'
 import type { Peer } from '@api'
-import { api, call } from '../lib/api'
+import { api, call, raw, session } from '../lib/api'
 import { loadBooks, type Book } from '../lib/books'
 import { absolute, cleanIp, isOnline, osLabel, platformOf, relative } from '../lib/format'
 import { useNow } from '../lib/now'
 import { toast } from '../lib/toast'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
 import DeviceId from '../components/DeviceId.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PlatformIcon from '../components/PlatformIcon.vue'
@@ -21,6 +22,16 @@ const peers = ref<Peer[]>([])
 const loading = ref(true)
 const q = ref('')
 const filter = ref<'all' | 'online' | 'offline'>('all')
+type SortKey = 'seen' | 'name' | 'id'
+const sort = ref<{ key: SortKey; desc: boolean }>({ key: 'seen', desc: true })
+function sortBy(key: SortKey) {
+  sort.value = sort.value.key === key ? { key, desc: !sort.value.desc } : { key, desc: key === 'seen' }
+}
+const sorters: Record<SortKey, (a: Peer, b: Peer) => number> = {
+  seen: (a, b) => (a.last_online ?? '').localeCompare(b.last_online ?? ''),
+  name: (a, b) => (a.info.hostname ?? '\uffff').localeCompare(b.info.hostname ?? '\uffff', 'de', { sensitivity: 'base' }),
+  id: (a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }),
+}
 
 async function load() {
   loading.value = true
@@ -43,8 +54,20 @@ const rows = computed(() => {
       return [p.id, p.info.hostname, p.info.username, p.info.os, p.info.ip, p.info.version]
         .some((v) => (v ?? '').toLowerCase().replace(/\s+/g, '').includes(needle))
     })
-    .sort((a, b) => (b.last_online ?? '').localeCompare(a.last_online ?? ''))
+    .sort((a, b) => sorters[sort.value.key](a, b) * (sort.value.desc ? -1 : 1))
 })
+const onlineCount = computed(() => peers.value.filter((p) => isOnline(p, now.value)).length)
+
+// delete (administrators): address books and connection history keep their entries
+const removing = ref<Peer | null>(null)
+async function remove() {
+  const p = removing.value
+  if (!p) return
+  await call(raw('delete', `/api/peers/${encodeURIComponent(p.id)}`), 'Gerät löschen')
+  toast(`${p.info.hostname ?? p.id} gelöscht`)
+  if (route.query.id === p.id) hide()
+  await load()
+}
 
 const selected = computed(() => peers.value.find((p) => p.id === route.query.id) ?? null)
 const show = (p: Peer) => router.replace({ query: { ...route.query, id: p.id } })
@@ -97,7 +120,10 @@ const tabs = [
 
 <template>
   <div class="max-w-6xl">
-    <PageHeader title="Geräte" sub="Alle Clients, die sich bei diesem Server gemeldet haben">
+    <PageHeader
+      title="Geräte"
+      :sub="loading && !peers.length ? 'Lade …' : `${peers.length} ${peers.length === 1 ? 'Gerät' : 'Geräte'}, ${onlineCount} online`"
+    >
       <button class="btn-quiet" :disabled="loading" @click="load">
         <RefreshCw :class="['size-4', loading && 'animate-spin']" /> Aktualisieren
       </button>
@@ -130,11 +156,21 @@ const tabs = [
       <table class="data-table">
         <thead>
           <tr>
-            <th>ID</th>
-            <th>Gerät</th>
+            <th v-for="h in ([['id', 'ID'], ['name', 'Gerät']] as const)" :key="h[0]" :aria-sort="sort.key === h[0] ? (sort.desc ? 'descending' : 'ascending') : 'none'">
+              <button class="inline-flex items-center gap-1 cursor-pointer hover:text-ink" @click="sortBy(h[0])">
+                {{ h[1] }}
+                <component :is="sort.desc ? ArrowDown : ArrowUp" v-if="sort.key === h[0]" class="size-3.5" />
+              </button>
+            </th>
             <th class="hidden md:table-cell">System</th>
             <th class="hidden lg:table-cell">IP</th>
-            <th>Zuletzt gesehen</th>
+            <th :aria-sort="sort.key === 'seen' ? (sort.desc ? 'descending' : 'ascending') : 'none'">
+              <button class="inline-flex items-center gap-1 cursor-pointer hover:text-ink" @click="sortBy('seen')">
+                Zuletzt gesehen
+                <component :is="sort.desc ? ArrowDown : ArrowUp" v-if="sort.key === 'seen'" class="size-3.5" />
+              </button>
+            </th>
+            <th class="w-0"><span class="sr-only">Aktionen</span></th>
           </tr>
         </thead>
         <tbody>
@@ -162,9 +198,29 @@ const tabs = [
             <td class="whitespace-nowrap text-muted" :title="absolute(p.last_online)">
               {{ isOnline(p, now) ? 'Jetzt' : relative(p.last_online, now) }}
             </td>
+            <td class="whitespace-nowrap text-right">
+              <a
+                class="icon-btn"
+                :href="`rustdesk://connection/new/${p.id}`"
+                title="Im RustDesk-Client verbinden"
+                :aria-label="`Mit ${p.info.hostname ?? p.id} verbinden`"
+                @click.stop
+              >
+                <ExternalLink class="size-4" />
+              </a>
+              <button
+                v-if="session.user?.admin"
+                class="icon-btn hover:text-danger"
+                title="Gerät löschen"
+                :aria-label="`${p.info.hostname ?? p.id} löschen`"
+                @click.stop="removing = p"
+              >
+                <Trash2 class="size-4" />
+              </button>
+            </td>
           </tr>
           <tr v-if="!loading && !rows.length">
-            <td colspan="5" class="text-center text-muted py-10">
+            <td colspan="6" class="text-center text-muted py-10">
               {{ peers.length ? 'Kein Gerät passt zur Suche.' : 'Noch keine Geräte gemeldet.' }}
             </td>
           </tr>
@@ -186,6 +242,9 @@ const tabs = [
             <ExternalLink class="size-4" /> Verbinden
           </a>
           <button class="btn-primary" @click="startAdd"><BookPlus class="size-4" /> Ins Adressbuch</button>
+          <button v-if="session.user?.admin" class="icon-btn size-9 hover:text-danger" title="Gerät löschen" aria-label="Gerät löschen" @click="removing = selected">
+            <Trash2 class="size-4" />
+          </button>
         </div>
       </div>
       <dl class="grid sm:grid-cols-[9rem_1fr] gap-x-6 gap-y-2.5 text-sm">
@@ -227,5 +286,11 @@ const tabs = [
         <button class="btn-primary" form="add-form" :disabled="!target">Hinzufügen</button>
       </template>
     </UiDialog>
+
+    <ConfirmDialog v-if="removing" title="Gerät löschen" action="Löschen" :run="remove" @close="removing = null">
+      <strong class="text-ink">{{ removing.info.hostname ?? removing.id }}</strong> wird aus der Geräteliste entfernt.
+      Einträge in Adressbüchern und der Verbindungsverlauf bleiben erhalten. Meldet sich der Client wieder beim
+      Server, erscheint das Gerät erneut.
+    </ConfirmDialog>
   </div>
 </template>

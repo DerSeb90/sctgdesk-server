@@ -11,7 +11,8 @@ export function groupId(id: string | null | undefined): string {
 export function parseUtc(s: string | null | undefined): Date | null {
   if (!s) return null
   const d = new Date(s.replace(' ', 'T') + 'Z')
-  return isNaN(d.getTime()) ? null : d
+  // a device that only ever asked for an ID carries a placeholder date from 2011
+  return isNaN(d.getTime()) || d.getUTCFullYear() < 2020 ? null : d
 }
 
 /** The client sends a heartbeat every few seconds while it talks to this API server. */
@@ -89,4 +90,22 @@ export const RIGHTS: Record<number, string> = {
   1: 'Lesen',
   2: 'Lesen und schreiben',
   3: 'Vollzugriff',
+}
+
+/** "12 min", "1 h 05 min" for a span in milliseconds */
+export function duration(ms: number): string {
+  const min = Math.max(0, Math.round(ms / 60000))
+  if (min < 1) return 'unter 1 min'
+  if (min < 60) return `${min} min`
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`
+}
+
+/** conn_type as the RustDesk client reports it */
+export const CONN_TYPE: Record<number, string> = {
+  0: 'Fernsteuerung',
+  1: 'Dateiübertragung',
+  2: 'Portweiterleitung',
+  3: 'RDP',
+  4: 'Kamera',
+  5: 'Terminal',
 }

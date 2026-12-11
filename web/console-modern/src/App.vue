@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { BookUser, LayoutGrid, LogOut, Menu, MonitorSmartphone, Users, UsersRound, X } from 'lucide-vue-next'
+import { BookUser, History, LayoutGrid, LogOut, Menu, MonitorSmartphone, Users, UsersRound, X } from 'lucide-vue-next'
 import { api, session, setSession } from './lib/api'
 import ThemeSwitch from './components/ThemeSwitch.vue'
 import ToastHost from './components/ToastHost.vue'
@@ -16,6 +16,7 @@ const nav = computed(() =>
     { to: '/', label: 'Übersicht', icon: LayoutGrid, show: true },
     { to: '/geraete', label: 'Geräte', icon: MonitorSmartphone, show: true },
     { to: '/adressbuecher', label: 'Adressbücher', icon: BookUser, show: true },
+    { to: '/verbindungen', label: 'Verbindungen', icon: History, show: true },
     { to: '/benutzer', label: 'Benutzer', icon: Users, show: !!session.user?.admin },
     { to: '/gruppen', label: 'Gruppen', icon: UsersRound, show: !!session.user?.admin },
   ].filter((n) => n.show),
@@ -68,8 +69,10 @@ async function logout() {
           :key="n.to"
           :to="n.to"
           :class="[
-            'flex items-center gap-3 rounded-lg px-3 h-9 text-sm transition-colors',
-            active(n.to) ? 'bg-accent-soft text-accent font-medium' : 'text-muted hover:text-ink hover:bg-raised',
+            'relative flex items-center gap-3 rounded-lg px-3 h-9 text-sm transition-colors',
+            active(n.to)
+              ? 'bg-accent-soft text-accent font-medium before:absolute before:left-0 before:inset-y-2 before:w-0.5 before:rounded-full before:bg-accent'
+              : 'text-muted hover:text-ink hover:bg-raised',
           ]"
         >
           <component :is="n.icon" class="size-4" />

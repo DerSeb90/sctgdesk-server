@@ -1,7 +1,6 @@
 // Thin layer over upstream's generated client (../console/src/api, alias @api).
-// Session lives in sessionStorage: a reload keeps you logged in, closing the tab does not.
-// Server tokens are in-memory only, so after a server restart every call answers 401
-// and we drop back to the login page.
+// Session lives in localStorage: since sctg.3 the server keeps sessions in its database, so a
+// login survives both a closed tab and a server restart. A 401 drops back to the login page.
 import axios, { AxiosError, type AxiosResponse } from 'axios'
 import { reactive } from 'vue'
 import {
@@ -21,7 +20,7 @@ const KEY = 'sctgdesk.session'
 export const session = reactive<{ token: string; user: UserInfo | null }>({ token: '', user: null })
 
 try {
-  const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null')
+  const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
   if (saved?.token) Object.assign(session, saved)
 } catch {
   /* storage blocked: start logged out */
@@ -31,8 +30,8 @@ export function setSession(token: string, user: UserInfo | null) {
   session.token = token
   session.user = user
   try {
-    if (token) sessionStorage.setItem(KEY, JSON.stringify({ token, user }))
-    else sessionStorage.removeItem(KEY)
+    if (token) localStorage.setItem(KEY, JSON.stringify({ token, user }))
+    else localStorage.removeItem(KEY)
   } catch {
     /* ignore */
   }
@@ -86,4 +85,18 @@ export async function call<T>(p: Promise<AxiosResponse<T>>, failure = 'Aktion fe
     }
     throw e
   }
+}
+
+/**
+ * Endpoints newer than upstream's generated client in this branch (connection history,
+ * device delete, backup). Same axios instance, so the 401 handling applies.
+ */
+export function raw<T = unknown>(method: 'get' | 'put' | 'post' | 'delete', url: string, data?: unknown, blob = false) {
+  return http.request<T>({
+    method,
+    url: basePath + url,
+    data,
+    responseType: blob ? 'blob' : 'json',
+    headers: { Authorization: `Bearer ${session.token}` },
+  })
 }

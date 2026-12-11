@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { RefreshCw } from 'lucide-vue-next'
+import { ExternalLink, RefreshCw } from 'lucide-vue-next'
 import type { Peer } from '@api'
-import { ALL, api, call, session } from '../lib/api'
-import { isOnline, osLabel, platformName, platformOf, relative, type Platform } from '../lib/format'
+import { ALL, api, call, raw, session } from '../lib/api'
+import { absolute, cleanIp, duration, groupId, isOnline, osLabel, parseUtc, platformName, platformOf, relative, type Platform } from '../lib/format'
 import { useNow } from '../lib/now'
 import DeviceId from '../components/DeviceId.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -18,6 +18,17 @@ const peers = ref<Peer[]>([])
 const loading = ref(true)
 const counts = ref({ users: 0, groups: 0, books: 0 })
 const versions = ref({ server: '', client: '' })
+type Conn = { guid: string; device_id: string | null; device_name: string | null; controller_name: string | null; user: string | null; ip: string | null; started_at: string | null; ended_at: string | null }
+const recent = ref<Conn[]>([])
+const connTotal = ref(0)
+
+function span(c: Conn): string {
+  const a = parseUtc(c.started_at)
+  if (!a) return ''
+  const b = parseUtc(c.ended_at)
+  return duration((b ? b.getTime() : now.value) - a.getTime())
+}
+
 
 async function load() {
   loading.value = true
@@ -28,6 +39,12 @@ async function load() {
     ])
     peers.value = p.data
     versions.value = { server: v.server ?? '', client: v.client ?? '' }
+    raw<{ total: number; data: Conn[] }>('get', '/api/audit/conn?current=1&pageSize=6')
+      .then((r) => {
+        recent.value = r.data.data
+        connTotal.value = r.data.total
+      })
+      .catch(() => (recent.value = []))
     const books = await api.ab.abShared().then((r) => r.data.total).catch(() => 0)
     counts.value.books = books + 1
     if (session.user?.admin) {
@@ -107,6 +124,15 @@ const barColor: Record<Platform, string> = {
           <span class="inline-flex items-center gap-1.5">
             <PlatformIcon :platform="platformOf(p.info.os)" />
             v{{ p.info.version ?? '?' }}
+            <a
+              class="icon-btn size-7 -my-1 -mr-1.5 ml-1"
+              :href="`rustdesk://connection/new/${p.id}`"
+              title="Im RustDesk-Client verbinden"
+              :aria-label="`Mit ${p.info.hostname ?? p.id} verbinden`"
+              @click.stop
+            >
+              <ExternalLink class="size-3.5" />
+            </a>
           </span>
         </div>
         <div class="mt-3"><DeviceId :id="p.id" size="lg" /></div>
@@ -120,6 +146,9 @@ const barColor: Record<Platform, string> = {
         <div class="text-sm text-muted truncate">
           {{ p.info.username ? `${p.info.username} auf ` : '' }}{{ osLabel(p.info.os) }}
         </div>
+        <div v-if="p.info.cpu || p.info.memory" class="mt-3 pt-3 border-t border-line text-xs text-muted truncate" :title="p.info.cpu ?? ''">
+          {{ [p.info.memory, (p.info.cpu ?? '').split(',')[0]].filter(Boolean).join(' · ') }}
+        </div>
       </div>
 
       <div v-if="!loading && !peers.length" class="panel p-6 sm:col-span-2 xl:col-span-3 text-sm text-muted">
@@ -128,7 +157,31 @@ const barColor: Record<Platform, string> = {
       </div>
     </section>
 
-    <div class="grid gap-3 mt-8 lg:grid-cols-[2fr_1fr]">
+    <section v-if="recent.length" class="panel mt-8" aria-label="Letzte Verbindungen">
+      <div class="flex items-center justify-between px-5 pt-4 pb-3">
+        <h2 class="font-medium">Letzte Verbindungen</h2>
+        <RouterLink to="/verbindungen" class="text-sm text-muted hover:text-accent">Alle {{ connTotal }} ansehen</RouterLink>
+      </div>
+      <ul class="text-sm">
+        <li v-for="c in recent" :key="c.guid" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5 border-t border-line">
+          <StatusDot :online="!c.ended_at" />
+          <RouterLink
+            v-if="c.device_id"
+            :to="{ name: 'devices', query: { id: c.device_id } }"
+            class="font-medium hover:text-accent min-w-36"
+          >
+            {{ c.device_name ?? groupId(c.device_id) }}
+          </RouterLink>
+          <span class="text-muted flex-1 min-w-32 truncate">
+            {{ c.user ?? c.controller_name ? `von ${c.user ?? c.controller_name}` : cleanIp(c.ip) ? `von ${cleanIp(c.ip)}` : '' }}
+          </span>
+          <span :class="['tabular-nums', c.ended_at ? 'text-muted' : 'text-online']">{{ c.ended_at ? span(c) : `läuft · ${span(c)}` }}</span>
+          <span class="text-muted w-32 text-right" :title="absolute(c.started_at)">{{ relative(c.started_at, now) }}</span>
+        </li>
+      </ul>
+    </section>
+
+    <div class="grid gap-3 mt-3 lg:grid-cols-[2fr_1fr]">
       <section class="panel p-5">
         <h2 class="font-medium">Plattformen</h2>
         <div class="flex h-2.5 mt-4 overflow-hidden rounded-full bg-raised" role="img" aria-label="Verteilung nach Plattform">

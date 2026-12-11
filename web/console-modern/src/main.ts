@@ -12,6 +12,7 @@ const router = createRouter({
     { path: '/', name: 'overview', component: () => import('./views/OverviewView.vue') },
     { path: '/geraete', name: 'devices', component: () => import('./views/DevicesView.vue') },
     { path: '/adressbuecher/:ab?', name: 'books', component: () => import('./views/AddressBooksView.vue') },
+    { path: '/verbindungen', name: 'connections', component: () => import('./views/ConnectionsView.vue') },
     { path: '/benutzer', name: 'users', component: () => import('./views/UsersView.vue'), meta: { admin: true } },
     { path: '/gruppen', name: 'groups', component: () => import('./views/GroupsView.vue'), meta: { admin: true } },
     { path: '/:rest(.*)*', redirect: '/' },
