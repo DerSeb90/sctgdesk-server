@@ -29,3 +29,14 @@ router.beforeEach((to) => {
 handleUnauthorized(() => router.push({ name: 'login' }))
 
 createApp(App).use(router).mount('#app')
+
+// After a new version is rolled out, an open tab still asks for the old chunk names (404).
+// Reload once so the tab picks up the new build instead of showing an empty page.
+window.addEventListener('vite:preloadError', (e) => {
+  e.preventDefault()
+  if (sessionStorage.getItem('reloaded') !== '1') {
+    sessionStorage.setItem('reloaded', '1')
+    location.reload()
+  }
+})
+window.addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('reloaded'), 5000))
