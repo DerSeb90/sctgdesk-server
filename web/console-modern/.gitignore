@@ -1,0 +1,5 @@
+node_modules
+dist
+*.local
+# the repository root ignores lock files; this project keeps its own
+!package-lock.json

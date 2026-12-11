@@ -1,0 +1,128 @@
+@import 'tailwindcss';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Palette: graphite surfaces, one cobalt accent, green reserved for "online". */
+:root {
+  --c-bg: #f3f4f6;
+  --c-panel: #ffffff;
+  --c-raised: #f8f9fa;
+  --c-line: #e1e4e8;
+  --c-ink: #17191c;
+  --c-muted: #626a74;
+  --c-accent: #2f6bff;
+  --c-accent-ink: #ffffff;
+  --c-accent-soft: #e6edff;
+  --c-online: #16a34a;
+  --c-danger: #d92d20;
+  --c-danger-soft: #fdecea;
+}
+.dark {
+  --c-bg: #16181b;
+  --c-panel: #1d2024;
+  --c-raised: #24282d;
+  --c-line: #31363c;
+  --c-ink: #e7e9ec;
+  --c-muted: #959ca6;
+  --c-accent: #5b8bff;
+  --c-accent-ink: #0d1424;
+  --c-accent-soft: #1e2a46;
+  --c-online: #3ccf74;
+  --c-danger: #ff6b5e;
+  --c-danger-soft: #3a1f1d;
+}
+
+@theme {
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --color-bg: var(--c-bg);
+  --color-panel: var(--c-panel);
+  --color-raised: var(--c-raised);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-accent: var(--c-accent);
+  --color-accent-ink: var(--c-accent-ink);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-online: var(--c-online);
+  --color-danger: var(--c-danger);
+  --color-danger-soft: var(--c-danger-soft);
+}
+
+html {
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  min-height: 100dvh;
+}
+::selection {
+  background: var(--c-accent-soft);
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 h-9 text-sm font-medium whitespace-nowrap
+    transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer
+    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+@utility btn-primary {
+  @apply btn bg-accent text-accent-ink hover:brightness-110;
+}
+@utility btn-quiet {
+  @apply btn border border-line bg-panel text-ink hover:bg-raised;
+}
+@utility btn-danger {
+  @apply btn bg-danger text-white hover:brightness-110;
+}
+@utility icon-btn {
+  @apply inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted cursor-pointer
+    hover:bg-raised hover:text-ink transition-colors
+    focus-visible:outline-2 focus-visible:outline-accent;
+}
+@utility field {
+  @apply block w-full rounded-lg border border-line bg-panel px-3 h-10 text-sm text-ink
+    placeholder:text-muted focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25;
+}
+@utility label {
+  @apply block text-sm font-medium mb-1.5;
+}
+@utility panel {
+  @apply rounded-xl border border-line bg-panel;
+}
+@utility data-table {
+  @apply w-full text-sm;
+  & th {
+    @apply text-left font-medium text-muted px-4 py-2.5 border-b border-line whitespace-nowrap;
+  }
+  & td {
+    @apply px-4 py-3 border-b border-line align-middle;
+  }
+  & tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  & tbody tr {
+    @apply transition-colors;
+  }
+  & tbody tr:hover {
+    background: color-mix(in srgb, var(--c-raised) 70%, transparent);
+  }
+}
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-md px-2 h-6 text-xs font-medium bg-raised text-ink border border-line whitespace-nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
